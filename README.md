@@ -107,6 +107,7 @@ Right-click the widget → **Configure WiZ Lights… → General**:
 | Status poll interval | `15` s | Background bulb polling cadence (`5–600` s) |
 | Network scan timeout | `8` s | Guard timeout for UDP broadcast discovery (`4–30` s) |
 | Show active bulb count badge | `true` | Shows an accent pill badge on the panel icon when lights are on |
+| Panel icon size | `Automatic` | Matches native panel icons automatically (~20 px), or set a custom size (`12–48` px) |
 | Middle-click panel icon | `Toggle all lights` | Action on middle-clicking the panel icon (`Toggle all lights`, `Scan network for bulbs`, `Do nothing`) |
 | Popup width / height | `460 × 640` px | Preferred popup dimensions (`340–720` × `400–960` px) |
 

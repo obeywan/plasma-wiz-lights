@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PlasmaComponents
+import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
 
 Item {
@@ -12,17 +13,34 @@ Item {
 
     readonly property int onCount: mainRoot ? mainRoot.counts.on : 0
     readonly property bool showBadge: Plasmoid.configuration.showOnCountBadge && onCount > 0
+    readonly property bool inPanel: Plasmoid.formFactor === PlasmaCore.Types.Horizontal
+        || Plasmoid.formFactor === PlasmaCore.Types.Vertical
+    readonly property int configuredIconSize: Math.max(0, Plasmoid.configuration.panelIconSize || 0)
+    readonly property int basePanelIconSize: configuredIconSize > 0
+        ? configuredIconSize
+        : (Kirigami.Units.iconSizes.smallMedium - 2)
+    readonly property int availDim: Math.max(0, Math.min(root.width, root.height))
+    readonly property int iconSize: {
+        if (availDim <= 0) return basePanelIconSize
+        if (!inPanel) return Math.max(Kirigami.Units.iconSizes.small, Math.round(availDim * 0.72))
+        if (configuredIconSize > 0) return Math.max(12, Math.min(configuredIconSize, availDim - 2))
+        return Math.max(14, Math.min(Kirigami.Units.iconSizes.smallMedium - 2, Math.round(availDim * 0.78)))
+    }
 
-    Layout.minimumWidth: Kirigami.Units.iconSizes.smallMedium
-    Layout.minimumHeight: Kirigami.Units.iconSizes.smallMedium
-    Layout.preferredWidth: Kirigami.Units.iconSizes.medium
-    Layout.preferredHeight: Kirigami.Units.iconSizes.medium
+    Layout.minimumWidth: Kirigami.Units.iconSizes.small
+    Layout.minimumHeight: Kirigami.Units.iconSizes.small
+    Layout.preferredWidth: inPanel
+        ? Math.max(Kirigami.Units.iconSizes.smallMedium, basePanelIconSize + Kirigami.Units.smallSpacing * 2)
+        : Kirigami.Units.iconSizes.medium
+    Layout.preferredHeight: inPanel
+        ? Math.max(Kirigami.Units.iconSizes.smallMedium, basePanelIconSize + Kirigami.Units.smallSpacing * 2)
+        : Kirigami.Units.iconSizes.medium
 
     Kirigami.Icon {
         id: bulbIcon
         anchors.centerIn: parent
-        width: Math.min(parent.width, parent.height)
-        height: width
+        width: root.iconSize
+        height: root.iconSize
         source: Qt.resolvedUrl("../icons/bulb.svg")
         isMask: true
         active: mouseArea.containsMouse
@@ -37,10 +55,10 @@ Item {
         visible: root.showBadge
         anchors.right: bulbIcon.right
         anchors.bottom: bulbIcon.bottom
-        anchors.rightMargin: -1
-        anchors.bottomMargin: -1
-        height: Math.max(12, Math.round(bulbIcon.height * 0.48))
-        width: Math.max(height, badgeLabel.implicitWidth + 6)
+        anchors.rightMargin: -2
+        anchors.bottomMargin: -2
+        height: Math.max(11, Math.round(bulbIcon.height * 0.52))
+        width: Math.max(height, badgeLabel.implicitWidth + 5)
         radius: height / 2
         color: Kirigami.Theme.highlightColor
         border.color: Kirigami.Theme.backgroundColor

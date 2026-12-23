@@ -14,6 +14,9 @@
     <entry name="showOnCountBadge" type="Bool">
       <default>true</default>
     </entry>
+    <entry name="panelIconSize" type="Int">
+      <default>0</default>
+    </entry>
     <entry name="middleClickAction" type="String">
       <default>toggleAll</default>
     </entry>

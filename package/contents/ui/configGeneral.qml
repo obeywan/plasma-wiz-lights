@@ -10,6 +10,7 @@ KCM.SimpleKCM {
     property alias cfg_pollIntervalSec: pollSpin.value
     property alias cfg_scanTimeoutSec: scanSpin.value
     property alias cfg_showOnCountBadge: badgeCheck.checked
+    property int cfg_panelIconSize: 0
     property string cfg_middleClickAction: "toggleAll"
     property alias cfg_popupWidth: widthSpin.value
     property alias cfg_popupHeight: heightSpin.value
@@ -31,8 +32,19 @@ KCM.SimpleKCM {
         middleClickCombo.currentIndex = 0
     }
 
+    function syncIconSizeControls() {
+        autoIconSizeCheck.checked = (page.cfg_panelIconSize <= 0)
+        if (page.cfg_panelIconSize > 0) {
+            iconSizeSpin.value = page.cfg_panelIconSize
+        }
+    }
+
     onCfg_middleClickActionChanged: syncMiddleClickCombo()
-    Component.onCompleted: syncMiddleClickCombo()
+    onCfg_panelIconSizeChanged: syncIconSizeControls()
+    Component.onCompleted: {
+        syncMiddleClickCombo()
+        syncIconSizeControls()
+    }
 
     Kirigami.FormLayout {
         RowLayout {
@@ -73,6 +85,33 @@ KCM.SimpleKCM {
             id: badgeCheck
             Kirigami.FormData.label: i18n("Panel icon:")
             text: i18n("Show active bulb count on panel icon")
+        }
+
+        RowLayout {
+            Kirigami.FormData.label: i18n("Panel icon size:")
+            spacing: Kirigami.Units.smallSpacing
+
+            QQC2.CheckBox {
+                id: autoIconSizeCheck
+                text: i18n("Automatic")
+                onToggled: page.cfg_panelIconSize = checked ? 0 : iconSizeSpin.value
+            }
+
+            QQC2.SpinBox {
+                id: iconSizeSpin
+                from: 12
+                to: 48
+                stepSize: 2
+                value: 20
+                editable: true
+                enabled: !autoIconSizeCheck.checked
+                onValueModified: if (!autoIconSizeCheck.checked) page.cfg_panelIconSize = value
+            }
+
+            QQC2.Label {
+                text: i18n("px")
+                enabled: !autoIconSizeCheck.checked
+            }
         }
 
         QQC2.ComboBox {
