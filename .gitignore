@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+*.plasmoid
+.pytest_cache/
+.DS_Store

@@ -1,0 +1,22 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Oliver Sarmiento"
+            }
+        ],
+        "BugReportUrl": "https://github.com/obeywan/plasma-wiz-lights/issues",
+        "Category": "Utilities",
+        "Description": "Control local-network Philips WiZ smart bulbs by room, fixture group, or individual bulb with house modes, presets, scenes, and keyboard navigation.",
+        "Icon": "hint",
+        "Id": "io.github.obeywan.wiz-lights",
+        "License": "GPL-3.0-or-later",
+        "Name": "WiZ Lights",
+        "Version": "1.0.0",
+        "Website": "https://github.com/obeywan/plasma-wiz-lights"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "Hardware"
+}

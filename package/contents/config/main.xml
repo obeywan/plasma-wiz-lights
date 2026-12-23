@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="pollIntervalSec" type="Int">
+      <default>15</default>
+    </entry>
+    <entry name="scanTimeoutSec" type="Int">
+      <default>8</default>
+    </entry>
+    <entry name="showOnCountBadge" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="middleClickAction" type="String">
+      <default>toggleAll</default>
+    </entry>
+    <entry name="popupWidth" type="Int">
+      <default>460</default>
+    </entry>
+    <entry name="popupHeight" type="Int">
+      <default>640</default>
+    </entry>
+  </group>
+</kcfg>
