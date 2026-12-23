@@ -128,3 +128,16 @@ test("countOn, groupMetrics, groupMetaText, metaText, activeOrReachableIps, assi
     { label: "Unassigned", roomId: "unassigned", fixtureId: "" }
   ]);
 });
+
+test("fixtureContainsControlKey matches sub-bulb control keys", () => {
+  assert.equal(Model.fixtureContainsControlKey(["m1", "m2"], "bulb:m1"), true);
+  assert.equal(Model.fixtureContainsControlKey(["m1", "m2"], "bulb:m3"), false);
+  assert.equal(Model.fixtureContainsControlKey(["m1", "m2"], "fixture:ceiling"), false);
+  assert.equal(Model.fixtureContainsControlKey(["m1", "m2"], "room:living"), false);
+  assert.equal(Model.fixtureContainsControlKey(["m1", "m2"], "bulb:"), false);
+  assert.equal(Model.fixtureContainsControlKey(["m1", "m2"], ""), false);
+  assert.equal(Model.fixtureContainsControlKey(["m1", "m2"], null), false);
+  assert.equal(Model.fixtureContainsControlKey(["m1", "m2"], undefined), false);
+  assert.equal(Model.fixtureContainsControlKey([], "bulb:m1"), false);
+  assert.equal(Model.fixtureContainsControlKey(null, "bulb:m1"), false);
+});

@@ -443,6 +443,19 @@ function assignTargets(roomsConfig) {
   return out
 }
 
+function fixtureContainsControlKey(macs, controlKey) {
+  if (!controlKey || typeof controlKey !== "string" || controlKey.indexOf("bulb:") !== 0) {
+    return false
+  }
+  var targetMac = controlKey.slice(5)
+  if (!targetMac) return false
+  var list = toList(macs)
+  for (var i = 0; i < list.length; i++) {
+    if (String(list[i]) === targetMac) return true
+  }
+  return false
+}
+
 var exportsObject = {
   parse: parse,
   shellQuote: shellQuote,
@@ -462,7 +475,8 @@ var exportsObject = {
   groupMetrics: groupMetrics,
   groupMetaText: groupMetaText,
   activeOrReachableIps: activeOrReachableIps,
-  assignTargets: assignTargets
+  assignTargets: assignTargets,
+  fixtureContainsControlKey: fixtureContainsControlKey
 }
 
 if (typeof module !== "undefined" && module.exports) module.exports = exportsObject

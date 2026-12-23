@@ -177,6 +177,8 @@ PlasmaExtras.Representation {
                         var fx = fixtures[f]
                         var fxMetrics = Model.groupMetrics(fx.lights, panel.uiState)
                         var fxExpanded = (panel.expandedControlKey === fx.key)
+                        var fxHasSubBulb = Model.fixtureContainsControlKey(fx.macs, panel.expandedControlKey)
+                        var fxOpen = fxExpanded || fxHasSubBulb
                         items.push({
                             id: "fixture:" + fx.id,
                             kind: "fixture",
@@ -184,9 +186,10 @@ PlasmaExtras.Representation {
                             fixtureId: String(fx.id),
                             fixtureKey: fx.key,
                             fixtureName: fx.name,
+                            isOpen: fxOpen,
                             metrics: fxMetrics
                         })
-                        if (!panel.manageMode && !fxExpanded && fxMetrics.anyOn && fxMetrics.anyReachable) {
+                        if (!panel.manageMode && !fxOpen && fxMetrics.anyOn && fxMetrics.anyReachable) {
                             items.push({
                                 id: "inline-bright:" + fx.key,
                                 kind: "inline-bright",
@@ -196,18 +199,25 @@ PlasmaExtras.Representation {
                                 targetDimming: fxMetrics.dimming
                             })
                         }
-                        var showFxBulbs = panel.manageMode || panel.isFixtureBulbsOpen(fx.id)
-                        if (fxExpanded) {
+                        var showFxBulbs = panel.manageMode || panel.isFixtureBulbsOpen(fx.id) || fxHasSubBulb
+                        if (fxExpanded && fxMetrics.total > 0) {
                             pushControls(fx.key, fx.key, fxMetrics, fx.presets)
-                            if (!panel.manageMode) {
-                                items.push({
-                                    id: "indiv-toggle:" + fx.id,
-                                    kind: "indiv-toggle",
-                                    fixtureId: String(fx.id)
-                                })
-                            }
+                        } else if (!panel.manageMode && fxHasSubBulb && fxMetrics.total > 0) {
+                            items.push({
+                                id: "all-fixture:" + fx.key,
+                                kind: "all-fixture",
+                                fixtureId: String(fx.id),
+                                controlKey: fx.key
+                            })
                         }
-                        if ((fxExpanded || panel.manageMode) && showFxBulbs) {
+                        if (fxOpen && !panel.manageMode && fx.lights.length > 0) {
+                            items.push({
+                                id: "indiv-toggle:" + fx.id,
+                                kind: "indiv-toggle",
+                                fixtureId: String(fx.id)
+                            })
+                        }
+                        if ((fxOpen || panel.manageMode) && showFxBulbs) {
                             var fxLights = Model.toList(fx.lights)
                             for (var fb = 0; fb < fxLights.length; fb++) {
                                 var sub = fxLights[fb]
@@ -270,6 +280,16 @@ PlasmaExtras.Representation {
 
     function isNavFocused(itemId) {
         return panel.cursorActive && panel.currentNav && panel.currentNav.id === itemId
+    }
+
+    function focusNavId(itemId) {
+        var list = panel.navItems
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].id === itemId) {
+                panel.navIndex = i
+                return
+            }
+        }
     }
 
     readonly property var scanningPhrases: [
@@ -389,15 +409,32 @@ PlasmaExtras.Representation {
         if (mainRoot) mainRoot.uiClearMany(keys, propName)
     }
 
+    function fixtureMacsById(fixtureId) {
+        var fid = String(fixtureId)
+        var tree = panel.roomTree
+        for (var r = 0; r < tree.length; r++) {
+            var fixtures = Model.toList(tree[r].fixtures)
+            for (var f = 0; f < fixtures.length; f++) {
+                if (String(fixtures[f].id) === fid) return fixtures[f].macs
+            }
+        }
+        return []
+    }
+
     function isFixtureBulbsOpen(fixtureId) {
         return !!expandedFixtureBulbs[String(fixtureId)]
     }
 
     function toggleFixtureBulbsOpen(fixtureId) {
-        var next = Object.assign({}, expandedFixtureBulbs)
         var k = String(fixtureId)
-        next[k] = !next[k]
+        var hasSub = Model.fixtureContainsControlKey(panel.fixtureMacsById(k), panel.expandedControlKey)
+        var currentlyOpen = !!expandedFixtureBulbs[k] || hasSub
+        var next = Object.assign({}, expandedFixtureBulbs)
+        next[k] = !currentlyOpen
         expandedFixtureBulbs = next
+        if (currentlyOpen && hasSub) {
+            panel.expandedControlKey = "fixture:" + k
+        }
     }
 
     function effectivePresetsFor(targetKey, targetPresets) {
@@ -667,21 +704,30 @@ PlasmaExtras.Representation {
             if (actionFocused || !isEnter) {
                 panel.toggleGroup(item.metrics.allMacs, item.metrics.reachableIps, item.metrics.anyOn)
             } else {
-                panel.expandedControlKey = (panel.expandedControlKey === item.fixtureKey ? "" : item.fixtureKey)
+                panel.expandedControlKey = (item.isOpen ? "" : item.fixtureKey)
                 if (panel.expandedControlKey !== "" && service) service.hold(1500)
             }
             return
         }
+        if (item.kind === "all-fixture") {
+            panel.expandedControlKey = item.controlKey
+            if (service) service.hold(1500)
+            panel.focusNavId("fixture:" + item.fixtureId)
+            return
+        }
         if (item.kind === "indiv-toggle") {
             panel.toggleFixtureBulbsOpen(item.fixtureId)
+            panel.focusNavId(item.id)
             return
         }
         if (item.kind === "bulb") {
             if (actionFocused || !isEnter) {
                 panel.toggleSingleLight(item.bulb)
             } else {
-                panel.expandedControlKey = (panel.expandedControlKey === item.ctrlKey ? item.parentKey : item.ctrlKey)
+                var collapseTarget = (panel.manageMode && item.parentKey !== "") ? "" : item.parentKey
+                panel.expandedControlKey = (panel.expandedControlKey === item.ctrlKey ? collapseTarget : item.ctrlKey)
                 if (service) service.hold(1500)
+                panel.focusNavId(item.id)
             }
             return
         }
@@ -761,12 +807,22 @@ PlasmaExtras.Representation {
             panel.expandedRoomId = (panel.expandedRoomId === item.roomId ? "" : item.roomId)
             if (panel.expandedRoomId !== "" && service) service.hold(1500)
         } else if (item.kind === "fixture") {
-            panel.expandedControlKey = (panel.expandedControlKey === item.fixtureKey ? "" : item.fixtureKey)
+            panel.expandedControlKey = (item.isOpen ? "" : item.fixtureKey)
             if (panel.expandedControlKey !== "" && service) service.hold(1500)
         } else if (item.kind === "all-room") {
             panel.expandedControlKey = (panel.expandedControlKey === item.controlKey ? "" : item.controlKey)
+        } else if (item.kind === "all-fixture") {
+            panel.expandedControlKey = item.controlKey
+            if (service) service.hold(1500)
+            panel.focusNavId("fixture:" + item.fixtureId)
+        } else if (item.kind === "indiv-toggle") {
+            panel.toggleFixtureBulbsOpen(item.fixtureId)
+            panel.focusNavId(item.id)
         } else if (item.kind === "bulb") {
-            panel.expandedControlKey = (panel.expandedControlKey === item.ctrlKey ? item.parentKey : item.ctrlKey)
+            var collapseTarget = (panel.manageMode && item.parentKey !== "") ? "" : item.parentKey
+            panel.expandedControlKey = (panel.expandedControlKey === item.ctrlKey ? collapseTarget : item.ctrlKey)
+            if (service) service.hold(1500)
+            panel.focusNavId(item.id)
         }
     }
 
@@ -1893,7 +1949,9 @@ PlasmaExtras.Representation {
                                     readonly property string fxKey: String(modelData.key)
                                     readonly property string fxId: String(modelData.id)
                                     readonly property bool fxExpanded: panel.expandedControlKey === fxKey
-                                    readonly property bool bulbsListOpen: panel.manageMode || panel.isFixtureBulbsOpen(fxId)
+                                    readonly property bool hasExpandedSubBulb: Model.fixtureContainsControlKey(modelData.macs, panel.expandedControlKey)
+                                    readonly property bool fxOpen: fxExpanded || hasExpandedSubBulb
+                                    readonly property bool bulbsListOpen: panel.manageMode || panel.isFixtureBulbsOpen(fxId) || hasExpandedSubBulb
                                     readonly property bool editingFx: panel.editingFixtureId === fxId
                                     readonly property var fxMetrics: Model.groupMetrics(modelData.lights, panel.uiState)
 
@@ -1904,7 +1962,7 @@ PlasmaExtras.Representation {
                                         Layout.fillWidth: true
                                         implicitHeight: fxHeaderRow.implicitHeight + Kirigami.Units.smallSpacing
                                         hasCursor: panel.isNavFocused("fixture:" + fixtureDelegate.fxId) && !panel.actionFocused
-                                        normalColor: fixtureDelegate.fxExpanded
+                                        normalColor: fixtureDelegate.fxOpen
                                             ? Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.04)
                                             : "transparent"
                                         onHasCursorChanged: if (hasCursor) panel.scrollItemIntoView(fxHeaderSurface)
@@ -1921,7 +1979,7 @@ PlasmaExtras.Representation {
                                                 implicitHeight: fxInnerRow.implicitHeight
                                                 cursorShape: Qt.PointingHandCursor
                                                 onClicked: {
-                                                    panel.expandedControlKey = fixtureDelegate.fxExpanded ? "" : fixtureDelegate.fxKey
+                                                    panel.expandedControlKey = fixtureDelegate.fxOpen ? "" : fixtureDelegate.fxKey
                                                     if (panel.expandedControlKey !== "" && panel.service) panel.service.hold(1500)
                                                 }
 
@@ -1935,7 +1993,7 @@ PlasmaExtras.Representation {
                                                         Layout.preferredWidth: panel.chevronWidth
                                                         horizontalAlignment: Text.AlignHCenter
                                                         textFormat: Text.PlainText
-                                                        text: fixtureDelegate.fxExpanded ? "▾" : "▸"
+                                                        text: fixtureDelegate.fxOpen ? "▾" : "▸"
                                                         color: Kirigami.Theme.disabledTextColor
                                                         font: Kirigami.Theme.smallFont
                                                     }
@@ -2023,7 +2081,7 @@ PlasmaExtras.Representation {
                                     // Inline brightness slider on collapsed Fixture
                                     CursorSurface {
                                         id: fxInlineBrightSurface
-                                        visible: !panel.manageMode && !fixtureDelegate.fxExpanded && fixtureDelegate.fxMetrics.anyOn && fixtureDelegate.fxMetrics.anyReachable
+                                        visible: !panel.manageMode && !fixtureDelegate.fxOpen && fixtureDelegate.fxMetrics.anyOn && fixtureDelegate.fxMetrics.anyReachable
                                         Layout.fillWidth: true
                                         Layout.leftMargin: panel.fixtureContentIndent - Kirigami.Units.smallSpacing
                                         Layout.rightMargin: Kirigami.Units.smallSpacing
@@ -2121,7 +2179,7 @@ PlasmaExtras.Representation {
 
                                     // Fixture controls + collapsible individual bulbs
                                     Item {
-                                        visible: fixtureDelegate.fxExpanded || panel.manageMode
+                                        visible: fixtureDelegate.fxOpen || panel.manageMode
                                         Layout.fillWidth: true
                                         implicitHeight: fxCard.implicitHeight
 
@@ -2152,6 +2210,58 @@ PlasmaExtras.Representation {
                                                 anchors.top: parent.top
                                                 anchors.margins: Kirigami.Units.smallSpacing * 2
                                                 spacing: Kirigami.Units.smallSpacing * 1.5
+
+                                        CursorSurface {
+                                            id: allFxSurface
+                                            visible: !panel.manageMode && fixtureDelegate.hasExpandedSubBulb && fixtureDelegate.fxMetrics.total > 0
+                                            Layout.fillWidth: true
+                                            implicitHeight: allFxRow.implicitHeight + Kirigami.Units.smallSpacing
+                                            hasCursor: panel.isNavFocused("all-fixture:" + fixtureDelegate.fxKey)
+                                            onHasCursorChanged: if (hasCursor) panel.scrollItemIntoView(allFxSurface)
+
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: {
+                                                    panel.expandedControlKey = fixtureDelegate.fxKey
+                                                    if (panel.service) panel.service.hold(1500)
+                                                }
+
+                                                RowLayout {
+                                                    id: allFxRow
+                                                    anchors.fill: parent
+                                                    anchors.leftMargin: panel.subRowPad
+                                                    anchors.rightMargin: panel.subRowPad
+                                                    spacing: panel.subRowGap
+
+                                                    PlasmaComponents.Label {
+                                                        Layout.preferredWidth: panel.chevronWidth
+                                                        horizontalAlignment: Text.AlignHCenter
+                                                        textFormat: Text.PlainText
+                                                        text: "▸"
+                                                        color: Kirigami.Theme.disabledTextColor
+                                                        font: Kirigami.Theme.smallFont
+                                                    }
+
+                                                    PlasmaComponents.Label {
+                                                        Layout.fillWidth: true
+                                                        textFormat: Text.PlainText
+                                                        text: i18n("All %1 controls", fixtureDelegate.modelData.name)
+                                                        color: Kirigami.Theme.disabledTextColor
+                                                        font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                                                        font.family: Kirigami.Theme.smallFont.family
+                                                        font.bold: true
+                                                        elide: Text.ElideRight
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        Kirigami.Separator {
+                                            visible: !panel.manageMode && fixtureDelegate.hasExpandedSubBulb && fixtureDelegate.fxMetrics.total > 0
+                                            Layout.fillWidth: true
+                                            opacity: 0.35
+                                        }
 
                                         LightControls {
                                             visible: fixtureDelegate.fxExpanded && fixtureDelegate.fxMetrics.total > 0
@@ -2254,8 +2364,12 @@ PlasmaExtras.Representation {
                                                             implicitHeight: subBulbInner.implicitHeight
                                                             cursorShape: Qt.PointingHandCursor
                                                             onClicked: {
-                                                                panel.expandedControlKey = subBulbDelegate.bExpanded ? fixtureDelegate.fxKey : subBulbDelegate.bCtrlKey
+                                                                var expanding = !subBulbDelegate.bExpanded
+                                                                panel.expandedControlKey = expanding
+                                                                    ? subBulbDelegate.bCtrlKey
+                                                                    : (panel.manageMode ? "" : fixtureDelegate.fxKey)
                                                                 if (panel.service) panel.service.hold(1500)
+                                                                if (expanding) panel.scrollItemIntoView(subBulbSurface)
                                                             }
 
                                                             RowLayout {
@@ -2435,25 +2549,54 @@ PlasmaExtras.Representation {
                                                     }
                                                 }
 
-                                                LightControls {
+                                                Item {
                                                     visible: subBulbDelegate.bExpanded
                                                     Layout.fillWidth: true
-                                                    Layout.leftMargin: panel.subRowPad + panel.chevronWidth + panel.subRowGap
-                                                    controller: panel
-                                                    service: panel.service
-                                                    indentMargin: 0
-                                                    targetKey: subBulbDelegate.bMac
-                                                    targetIps: subBulbDelegate.bMetrics.reachableIps
-                                                    targetMacs: subBulbDelegate.bMetrics.allMacs
-                                                    targetReachable: subBulbDelegate.bMetrics.anyReachable
-                                                    targetOn: subBulbDelegate.bMetrics.anyOn
-                                                    targetMode: subBulbDelegate.bMetrics.mode
-                                                    targetDimming: subBulbDelegate.bMetrics.dimming
-                                                    targetTemp: subBulbDelegate.bMetrics.temp
-                                                    targetHue: subBulbDelegate.bMetrics.hue
-                                                    targetSat: subBulbDelegate.bMetrics.sat
-                                                    targetSceneId: subBulbDelegate.bMetrics.sceneId
-                                                    targetPresets: subBulbDelegate.modelData.presets
+                                                    implicitHeight: subBulbCard.implicitHeight
+
+                                                    Rectangle {
+                                                        x: panel.subRowPad + Math.floor(panel.chevronWidth / 2) - 1
+                                                        y: 2
+                                                        width: 2
+                                                        height: Math.max(0, parent.height - 4)
+                                                        radius: 1
+                                                        color: panel.guideRailColor(subBulbDelegate.bMetrics.anyOn)
+                                                    }
+
+                                                    Rectangle {
+                                                        id: subBulbCard
+                                                        anchors.left: parent.left
+                                                        anchors.leftMargin: panel.subRowPad + panel.chevronWidth + panel.subRowGap
+                                                        anchors.right: parent.right
+                                                        implicitHeight: subBulbControls.implicitHeight + Kirigami.Units.smallSpacing * 3
+                                                        radius: Kirigami.Units.smallSpacing * 1.25
+                                                        color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.035)
+                                                        border.color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.10)
+                                                        border.width: 1
+
+                                                        LightControls {
+                                                            id: subBulbControls
+                                                            anchors.left: parent.left
+                                                            anchors.right: parent.right
+                                                            anchors.top: parent.top
+                                                            anchors.margins: Kirigami.Units.smallSpacing * 1.5
+                                                            controller: panel
+                                                            service: panel.service
+                                                            indentMargin: 0
+                                                            targetKey: subBulbDelegate.bMac
+                                                            targetIps: subBulbDelegate.bMetrics.reachableIps
+                                                            targetMacs: subBulbDelegate.bMetrics.allMacs
+                                                            targetReachable: subBulbDelegate.bMetrics.anyReachable
+                                                            targetOn: subBulbDelegate.bMetrics.anyOn
+                                                            targetMode: subBulbDelegate.bMetrics.mode
+                                                            targetDimming: subBulbDelegate.bMetrics.dimming
+                                                            targetTemp: subBulbDelegate.bMetrics.temp
+                                                            targetHue: subBulbDelegate.bMetrics.hue
+                                                            targetSat: subBulbDelegate.bMetrics.sat
+                                                            targetSceneId: subBulbDelegate.bMetrics.sceneId
+                                                            targetPresets: subBulbDelegate.modelData.presets
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
