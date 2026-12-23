@@ -25,8 +25,8 @@ ColumnLayout {
     property real indentMargin: 0
 
     Layout.leftMargin: indentMargin
-    Layout.rightMargin: Kirigami.Units.smallSpacing
-    opacity: !ctrl.targetReachable ? 0.38 : (ctrl.targetOn ? 1.0 : 0.62)
+    Layout.rightMargin: indentMargin > 0 ? Kirigami.Units.smallSpacing : 0
+    opacity: !ctrl.targetReachable ? 0.52 : (ctrl.targetOn ? 1.0 : 0.78)
     spacing: Kirigami.Units.largeSpacing
 
     Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutQuad } }

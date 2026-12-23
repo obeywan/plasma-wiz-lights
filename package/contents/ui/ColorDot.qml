@@ -6,9 +6,12 @@ Rectangle {
 
     property color dotColor: "#FFA757"
     property bool lit: false
+    property real dotSize: Math.round(Kirigami.Units.smallSpacing * 2.5)
 
-    width: Kirigami.Units.smallSpacing * 2.5
-    height: width
+    implicitWidth: dotSize
+    implicitHeight: dotSize
+    width: dotSize
+    height: dotSize
     radius: width / 2
     color: root.lit
         ? root.dotColor

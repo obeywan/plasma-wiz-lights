@@ -51,6 +51,30 @@ PlasmaExtras.Representation {
     implicitWidth: Layout.preferredWidth
     implicitHeight: Layout.preferredHeight
 
+    readonly property int rowPad: Math.round(Kirigami.Units.smallSpacing * 1.5)
+    readonly property int chevronWidth: Math.round(Kirigami.Units.smallSpacing * 2.5)
+    readonly property int dotSize: Math.round(Kirigami.Units.smallSpacing * 2.5)
+    readonly property int rowGap: Math.round(Kirigami.Units.smallSpacing * 1.5)
+    readonly property int roomRailX: rowPad + chevronWidth + rowGap + Math.floor(dotSize / 2) - 1
+    readonly property int roomContentIndent: rowPad + chevronWidth + rowGap + dotSize + rowGap - Kirigami.Units.smallSpacing
+
+    readonly property int subRowPad: Kirigami.Units.smallSpacing
+    readonly property int subRowGap: Math.round(Kirigami.Units.smallSpacing * 1.25)
+    readonly property int subRailX: subRowPad + chevronWidth + subRowGap + Math.floor(dotSize / 2) - 1
+    readonly property int fixtureContentIndent: subRowPad + chevronWidth + subRowGap + dotSize + subRowGap
+
+    function rowTitleColor(reachable, isOn) {
+        if (!reachable) return Kirigami.Theme.disabledTextColor
+        if (isOn) return Kirigami.Theme.textColor
+        return Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.78)
+    }
+
+    function guideRailColor(isOn) {
+        return isOn
+            ? Qt.rgba(Kirigami.Theme.highlightColor.r, Kirigami.Theme.highlightColor.g, Kirigami.Theme.highlightColor.b, 0.42)
+            : Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.18)
+    }
+
     readonly property var quickModeDefs: [
         { key: "work", name: i18n("Work"), tip: i18n("Set lights to 4500K · 100%") },
         { key: "cozy", name: i18n("Cozy"), tip: i18n("Set lights to 2700K · 65%") },
@@ -1310,14 +1334,17 @@ PlasmaExtras.Representation {
                             Layout.fillWidth: true
                             implicitHeight: roomHeaderRow.implicitHeight + Kirigami.Units.smallSpacing * 1.5
                             hasCursor: panel.isNavFocused("room:" + roomDelegate.roomId) && !panel.actionFocused
+                            normalColor: roomDelegate.expanded
+                                ? Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.05)
+                                : "transparent"
                             onHasCursorChanged: if (hasCursor) panel.scrollItemIntoView(roomHeaderSurface)
 
                             RowLayout {
                                 id: roomHeaderRow
                                 anchors.fill: parent
-                                anchors.leftMargin: Kirigami.Units.smallSpacing * 1.5
-                                anchors.rightMargin: Kirigami.Units.smallSpacing * 1.5
-                                spacing: Kirigami.Units.smallSpacing * 1.5
+                                anchors.leftMargin: panel.rowPad
+                                anchors.rightMargin: panel.rowPad
+                                spacing: panel.rowGap
 
                                 MouseArea {
                                     Layout.fillWidth: true
@@ -1331,10 +1358,12 @@ PlasmaExtras.Representation {
                                     RowLayout {
                                         id: roomInnerRow
                                         anchors.fill: parent
-                                        spacing: Kirigami.Units.smallSpacing * 1.5
+                                        spacing: panel.rowGap
 
                                         PlasmaComponents.Label {
                                             Layout.alignment: Qt.AlignVCenter
+                                            Layout.preferredWidth: panel.chevronWidth
+                                            horizontalAlignment: Text.AlignHCenter
                                             textFormat: Text.PlainText
                                             text: roomDelegate.expanded ? "▾" : "▸"
                                             color: Kirigami.Theme.disabledTextColor
@@ -1342,6 +1371,7 @@ PlasmaExtras.Representation {
 
                                         ColorDot {
                                             Layout.alignment: Qt.AlignVCenter
+                                            dotSize: panel.dotSize
                                             dotColor: roomDelegate.metrics.dotColor
                                             lit: roomDelegate.metrics.anyOn && roomDelegate.metrics.anyReachable
                                         }
@@ -1354,13 +1384,12 @@ PlasmaExtras.Representation {
                                                 Layout.fillWidth: true
                                                 spacing: Kirigami.Units.smallSpacing
 
-                                                PlasmaComponents.Label {
+                                                Kirigami.Heading {
                                                     Layout.maximumWidth: roomInnerRow.width
+                                                    level: 4
                                                     textFormat: Text.PlainText
                                                     text: roomDelegate.modelData.name
-                                                    color: (roomDelegate.metrics.anyReachable && roomDelegate.metrics.anyOn)
-                                                        ? Kirigami.Theme.textColor
-                                                        : Kirigami.Theme.disabledTextColor
+                                                    color: panel.rowTitleColor(roomDelegate.metrics.anyReachable, roomDelegate.metrics.anyOn)
                                                     font.bold: true
                                                     elide: Text.ElideRight
 
@@ -1514,7 +1543,7 @@ PlasmaExtras.Representation {
                             id: roomInlineBrightSurface
                             visible: !panel.manageMode && !roomDelegate.expanded && roomDelegate.metrics.anyOn && roomDelegate.metrics.anyReachable
                             Layout.fillWidth: true
-                            Layout.leftMargin: Kirigami.Units.gridUnit * 1.4
+                            Layout.leftMargin: panel.roomContentIndent
                             Layout.rightMargin: Kirigami.Units.smallSpacing
                             implicitHeight: roomInlineRow.implicitHeight + Kirigami.Units.smallSpacing
                             hasCursor: panel.isNavFocused("inline-bright:" + roomDelegate.modelData.key)
@@ -1578,6 +1607,7 @@ PlasmaExtras.Representation {
                         // Inline rename Room
                         PlasmaComponents.TextField {
                             Layout.fillWidth: true
+                            Layout.leftMargin: panel.roomContentIndent
                             visible: roomDelegate.editingRoom
                             text: roomDelegate.modelData.name || ""
                             placeholderText: i18n("Room name")
@@ -1611,7 +1641,7 @@ PlasmaExtras.Representation {
                         RowLayout {
                             visible: roomDelegate.addingFixture
                             Layout.fillWidth: true
-                            Layout.leftMargin: Kirigami.Units.largeSpacing
+                            Layout.leftMargin: panel.roomContentIndent
                             spacing: Kirigami.Units.smallSpacing * 1.25
 
                             PlasmaComponents.TextField {
@@ -1652,6 +1682,7 @@ PlasmaExtras.Representation {
                         // Inline rename for single-bulb room
                         PlasmaComponents.TextField {
                             Layout.fillWidth: true
+                            Layout.leftMargin: panel.roomContentIndent
                             visible: roomDelegate.editingSingle
                             text: roomDelegate.singleBulb ? (roomDelegate.singleBulb.name || "") : ""
                             placeholderText: i18n("Bulb name")
@@ -1683,32 +1714,77 @@ PlasmaExtras.Representation {
                         }
 
                         // Single-bulb room directly shows controls
-                        LightControls {
+                        Item {
                             visible: roomDelegate.expanded && roomDelegate.singleBulb !== null
                             Layout.fillWidth: true
-                            controller: panel
-                            service: panel.service
-                            indentMargin: Kirigami.Units.largeSpacing
-                            targetKey: roomDelegate.singleMac
-                            targetIps: roomDelegate.metrics.reachableIps
-                            targetMacs: roomDelegate.metrics.allMacs
-                            targetReachable: roomDelegate.metrics.anyReachable
-                            targetOn: roomDelegate.metrics.anyOn
-                            targetMode: roomDelegate.metrics.mode
-                            targetDimming: roomDelegate.metrics.dimming
-                            targetTemp: roomDelegate.metrics.temp
-                            targetHue: roomDelegate.metrics.hue
-                            targetSat: roomDelegate.metrics.sat
-                            targetSceneId: roomDelegate.metrics.sceneId
-                            targetPresets: roomDelegate.singleBulb ? roomDelegate.singleBulb.presets : null
+                            implicitHeight: singleCard.implicitHeight
+
+                            Rectangle {
+                                x: panel.roomRailX
+                                y: 2
+                                width: 2
+                                height: Math.max(0, parent.height - 4)
+                                radius: 1
+                                color: panel.guideRailColor(roomDelegate.metrics.anyOn)
+                            }
+
+                            Rectangle {
+                                id: singleCard
+                                anchors.left: parent.left
+                                anchors.leftMargin: panel.roomContentIndent + Kirigami.Units.smallSpacing
+                                anchors.right: parent.right
+                                implicitHeight: singleControls.implicitHeight + Kirigami.Units.smallSpacing * 4
+                                radius: Kirigami.Units.smallSpacing * 1.5
+                                color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.04)
+                                border.color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.11)
+                                border.width: 1
+
+                                LightControls {
+                                    id: singleControls
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.margins: Kirigami.Units.smallSpacing * 2
+                                    controller: panel
+                                    service: panel.service
+                                    indentMargin: 0
+                                    targetKey: roomDelegate.singleMac
+                                    targetIps: roomDelegate.metrics.reachableIps
+                                    targetMacs: roomDelegate.metrics.allMacs
+                                    targetReachable: roomDelegate.metrics.anyReachable
+                                    targetOn: roomDelegate.metrics.anyOn
+                                    targetMode: roomDelegate.metrics.mode
+                                    targetDimming: roomDelegate.metrics.dimming
+                                    targetTemp: roomDelegate.metrics.temp
+                                    targetHue: roomDelegate.metrics.hue
+                                    targetSat: roomDelegate.metrics.sat
+                                    targetSceneId: roomDelegate.metrics.sceneId
+                                    targetPresets: roomDelegate.singleBulb ? roomDelegate.singleBulb.presets : null
+                                }
+                            }
                         }
 
                         // Multi-bulb room contents
-                        ColumnLayout {
+                        Item {
                             visible: roomDelegate.expanded && roomDelegate.singleBulb === null
                             Layout.fillWidth: true
-                            Layout.leftMargin: Kirigami.Units.largeSpacing
-                            spacing: Kirigami.Units.smallSpacing * 1.5
+                            implicitHeight: roomBodyCol.implicitHeight
+
+                            Rectangle {
+                                x: panel.roomRailX
+                                y: 2
+                                width: 2
+                                height: Math.max(0, parent.height - 4)
+                                radius: 1
+                                color: panel.guideRailColor(roomDelegate.metrics.anyOn)
+                            }
+
+                            ColumnLayout {
+                                id: roomBodyCol
+                                anchors.left: parent.left
+                                anchors.leftMargin: panel.roomContentIndent
+                                anchors.right: parent.right
+                                spacing: Kirigami.Units.smallSpacing * 1.5
 
                             // 1. "All <Room Name>" expandable controls row
                             CursorSurface {
@@ -1716,6 +1792,9 @@ PlasmaExtras.Representation {
                                 Layout.fillWidth: true
                                 implicitHeight: allRoomRow.implicitHeight + Kirigami.Units.smallSpacing
                                 hasCursor: panel.isNavFocused("all-room:" + roomDelegate.modelData.key)
+                                normalColor: panel.expandedControlKey === roomDelegate.modelData.key
+                                    ? Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.04)
+                                    : "transparent"
                                 onHasCursorChanged: if (hasCursor) panel.scrollItemIntoView(allRoomSurface)
 
                                 MouseArea {
@@ -1730,11 +1809,13 @@ PlasmaExtras.Representation {
                                     RowLayout {
                                         id: allRoomRow
                                         anchors.fill: parent
-                                        anchors.leftMargin: Kirigami.Units.smallSpacing
-                                        anchors.rightMargin: Kirigami.Units.smallSpacing
-                                        spacing: Kirigami.Units.smallSpacing * 1.25
+                                        anchors.leftMargin: panel.subRowPad
+                                        anchors.rightMargin: panel.subRowPad
+                                        spacing: panel.subRowGap
 
                                         PlasmaComponents.Label {
+                                            Layout.preferredWidth: panel.chevronWidth
+                                            horizontalAlignment: Text.AlignHCenter
                                             textFormat: Text.PlainText
                                             text: panel.expandedControlKey === roomDelegate.modelData.key ? "▾" : "▸"
                                             color: Kirigami.Theme.disabledTextColor
@@ -1764,24 +1845,38 @@ PlasmaExtras.Representation {
                                 }
                             }
 
-                            LightControls {
+                            Rectangle {
                                 visible: panel.expandedControlKey === roomDelegate.modelData.key
                                 Layout.fillWidth: true
-                                controller: panel
-                                service: panel.service
-                                indentMargin: Kirigami.Units.smallSpacing * 2
-                                targetKey: roomDelegate.modelData.key
-                                targetIps: roomDelegate.metrics.reachableIps
-                                targetMacs: roomDelegate.metrics.allMacs
-                                targetReachable: roomDelegate.metrics.anyReachable
-                                targetOn: roomDelegate.metrics.anyOn
-                                targetMode: roomDelegate.metrics.mode
-                                targetDimming: roomDelegate.metrics.dimming
-                                targetTemp: roomDelegate.metrics.temp
-                                targetHue: roomDelegate.metrics.hue
-                                targetSat: roomDelegate.metrics.sat
-                                targetSceneId: roomDelegate.metrics.sceneId
-                                targetPresets: roomDelegate.modelData.presets
+                                Layout.leftMargin: panel.subRowPad + panel.chevronWidth + panel.subRowGap
+                                implicitHeight: allRoomControls.implicitHeight + Kirigami.Units.smallSpacing * 4
+                                radius: Kirigami.Units.smallSpacing * 1.5
+                                color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.045)
+                                border.color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.11)
+                                border.width: 1
+
+                                LightControls {
+                                    id: allRoomControls
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.margins: Kirigami.Units.smallSpacing * 2
+                                    controller: panel
+                                    service: panel.service
+                                    indentMargin: 0
+                                    targetKey: roomDelegate.modelData.key
+                                    targetIps: roomDelegate.metrics.reachableIps
+                                    targetMacs: roomDelegate.metrics.allMacs
+                                    targetReachable: roomDelegate.metrics.anyReachable
+                                    targetOn: roomDelegate.metrics.anyOn
+                                    targetMode: roomDelegate.metrics.mode
+                                    targetDimming: roomDelegate.metrics.dimming
+                                    targetTemp: roomDelegate.metrics.temp
+                                    targetHue: roomDelegate.metrics.hue
+                                    targetSat: roomDelegate.metrics.sat
+                                    targetSceneId: roomDelegate.metrics.sceneId
+                                    targetPresets: roomDelegate.modelData.presets
+                                }
                             }
 
                             // 2. Fixture Groups in Room
@@ -1802,21 +1897,24 @@ PlasmaExtras.Representation {
                                     readonly property bool editingFx: panel.editingFixtureId === fxId
                                     readonly property var fxMetrics: Model.groupMetrics(modelData.lights, panel.uiState)
 
-                                    Kirigami.Separator { Layout.fillWidth: true }
+                                    Kirigami.Separator { Layout.fillWidth: true; opacity: 0.4 }
 
                                     CursorSurface {
                                         id: fxHeaderSurface
                                         Layout.fillWidth: true
                                         implicitHeight: fxHeaderRow.implicitHeight + Kirigami.Units.smallSpacing
                                         hasCursor: panel.isNavFocused("fixture:" + fixtureDelegate.fxId) && !panel.actionFocused
+                                        normalColor: fixtureDelegate.fxExpanded
+                                            ? Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.04)
+                                            : "transparent"
                                         onHasCursorChanged: if (hasCursor) panel.scrollItemIntoView(fxHeaderSurface)
 
                                         RowLayout {
                                             id: fxHeaderRow
                                             anchors.fill: parent
-                                            anchors.leftMargin: Kirigami.Units.smallSpacing
-                                            anchors.rightMargin: Kirigami.Units.smallSpacing
-                                            spacing: Kirigami.Units.smallSpacing * 1.5
+                                            anchors.leftMargin: panel.subRowPad
+                                            anchors.rightMargin: panel.subRowPad
+                                            spacing: panel.subRowGap
 
                                             MouseArea {
                                                 Layout.fillWidth: true
@@ -1830,10 +1928,12 @@ PlasmaExtras.Representation {
                                                 RowLayout {
                                                     id: fxInnerRow
                                                     anchors.fill: parent
-                                                    spacing: Kirigami.Units.smallSpacing * 1.25
+                                                    spacing: panel.subRowGap
 
                                                     PlasmaComponents.Label {
                                                         Layout.alignment: Qt.AlignVCenter
+                                                        Layout.preferredWidth: panel.chevronWidth
+                                                        horizontalAlignment: Text.AlignHCenter
                                                         textFormat: Text.PlainText
                                                         text: fixtureDelegate.fxExpanded ? "▾" : "▸"
                                                         color: Kirigami.Theme.disabledTextColor
@@ -1842,6 +1942,7 @@ PlasmaExtras.Representation {
 
                                                     ColorDot {
                                                         Layout.alignment: Qt.AlignVCenter
+                                                        dotSize: panel.dotSize
                                                         dotColor: fixtureDelegate.fxMetrics.dotColor
                                                         lit: fixtureDelegate.fxMetrics.anyOn && fixtureDelegate.fxMetrics.anyReachable
                                                     }
@@ -1854,9 +1955,7 @@ PlasmaExtras.Representation {
                                                             Layout.fillWidth: true
                                                             textFormat: Text.PlainText
                                                             text: fixtureDelegate.modelData.name
-                                                            color: (fixtureDelegate.fxMetrics.anyReachable && fixtureDelegate.fxMetrics.anyOn)
-                                                                ? Kirigami.Theme.textColor
-                                                                : Kirigami.Theme.disabledTextColor
+                                                            color: panel.rowTitleColor(fixtureDelegate.fxMetrics.anyReachable, fixtureDelegate.fxMetrics.anyOn)
                                                             font.bold: true
                                                             elide: Text.ElideRight
                                                         }
@@ -1926,7 +2025,7 @@ PlasmaExtras.Representation {
                                         id: fxInlineBrightSurface
                                         visible: !panel.manageMode && !fixtureDelegate.fxExpanded && fixtureDelegate.fxMetrics.anyOn && fixtureDelegate.fxMetrics.anyReachable
                                         Layout.fillWidth: true
-                                        Layout.leftMargin: Kirigami.Units.gridUnit * 1.2
+                                        Layout.leftMargin: panel.fixtureContentIndent - Kirigami.Units.smallSpacing
                                         Layout.rightMargin: Kirigami.Units.smallSpacing
                                         implicitHeight: fxInlineRow.implicitHeight + Kirigami.Units.smallSpacing
                                         hasCursor: panel.isNavFocused("inline-bright:" + fixtureDelegate.fxKey)
@@ -1990,6 +2089,7 @@ PlasmaExtras.Representation {
                                     // Inline rename Fixture
                                     PlasmaComponents.TextField {
                                         Layout.fillWidth: true
+                                        Layout.leftMargin: panel.fixtureContentIndent
                                         visible: fixtureDelegate.editingFx
                                         text: fixtureDelegate.modelData.name || ""
                                         placeholderText: i18n("Group name")
@@ -2020,17 +2120,45 @@ PlasmaExtras.Representation {
                                     }
 
                                     // Fixture controls + collapsible individual bulbs
-                                    ColumnLayout {
+                                    Item {
                                         visible: fixtureDelegate.fxExpanded || panel.manageMode
                                         Layout.fillWidth: true
-                                        Layout.leftMargin: Kirigami.Units.smallSpacing * 2
-                                        spacing: Kirigami.Units.smallSpacing * 1.5
+                                        implicitHeight: fxCard.implicitHeight
+
+                                        Rectangle {
+                                            x: panel.subRailX
+                                            y: 2
+                                            width: 2
+                                            height: Math.max(0, parent.height - 4)
+                                            radius: 1
+                                            color: panel.guideRailColor(fixtureDelegate.fxMetrics.anyOn)
+                                        }
+
+                                        Rectangle {
+                                            id: fxCard
+                                            anchors.left: parent.left
+                                            anchors.leftMargin: panel.fixtureContentIndent
+                                            anchors.right: parent.right
+                                            implicitHeight: fxCardCol.implicitHeight + Kirigami.Units.smallSpacing * 4
+                                            radius: Kirigami.Units.smallSpacing * 1.5
+                                            color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.045)
+                                            border.color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.11)
+                                            border.width: 1
+
+                                            ColumnLayout {
+                                                id: fxCardCol
+                                                anchors.left: parent.left
+                                                anchors.right: parent.right
+                                                anchors.top: parent.top
+                                                anchors.margins: Kirigami.Units.smallSpacing * 2
+                                                spacing: Kirigami.Units.smallSpacing * 1.5
 
                                         LightControls {
                                             visible: fixtureDelegate.fxExpanded && fixtureDelegate.fxMetrics.total > 0
                                             Layout.fillWidth: true
                                             controller: panel
                                             service: panel.service
+                                            indentMargin: 0
                                             targetKey: fixtureDelegate.fxKey
                                             targetIps: fixtureDelegate.fxMetrics.reachableIps
                                             targetMacs: fixtureDelegate.fxMetrics.allMacs
@@ -2061,10 +2189,12 @@ PlasmaExtras.Representation {
                                                 RowLayout {
                                                     id: indivHeader
                                                     anchors.fill: parent
-                                                    anchors.leftMargin: Kirigami.Units.smallSpacing
-                                                    spacing: Kirigami.Units.smallSpacing * 1.25
+                                                    anchors.leftMargin: panel.subRowPad
+                                                    spacing: panel.subRowGap
 
                                                     PlasmaComponents.Label {
+                                                        Layout.preferredWidth: panel.chevronWidth
+                                                        horizontalAlignment: Text.AlignHCenter
                                                         textFormat: Text.PlainText
                                                         text: fixtureDelegate.bulbsListOpen ? "▾" : "▸"
                                                         color: Kirigami.Theme.disabledTextColor
@@ -2092,7 +2222,7 @@ PlasmaExtras.Representation {
                                                 required property var modelData
                                                 required property int index
                                                 Layout.fillWidth: true
-                                                Layout.leftMargin: Kirigami.Units.smallSpacing * 1.5
+                                                Layout.leftMargin: panel.chevronWidth + panel.subRowGap
                                                 spacing: Kirigami.Units.smallSpacing * 1.25
 
                                                 readonly property string bMac: String(modelData.mac)
@@ -2107,14 +2237,17 @@ PlasmaExtras.Representation {
                                                     Layout.fillWidth: true
                                                     implicitHeight: subBulbRow.implicitHeight + Kirigami.Units.smallSpacing
                                                     hasCursor: panel.isNavFocused("sub-bulb:" + subBulbDelegate.bMac) && !panel.actionFocused
+                                                    normalColor: subBulbDelegate.bExpanded
+                                                        ? Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.045)
+                                                        : "transparent"
                                                     onHasCursorChanged: if (hasCursor) panel.scrollItemIntoView(subBulbSurface)
 
                                                     RowLayout {
                                                         id: subBulbRow
                                                         anchors.fill: parent
-                                                        anchors.leftMargin: Kirigami.Units.smallSpacing
-                                                        anchors.rightMargin: Kirigami.Units.smallSpacing
-                                                        spacing: Kirigami.Units.smallSpacing * 1.5
+                                                        anchors.leftMargin: panel.subRowPad
+                                                        anchors.rightMargin: panel.subRowPad
+                                                        spacing: panel.subRowGap
 
                                                         MouseArea {
                                                             Layout.fillWidth: true
@@ -2128,14 +2261,23 @@ PlasmaExtras.Representation {
                                                             RowLayout {
                                                                 id: subBulbInner
                                                                 anchors.fill: parent
-                                                                spacing: Kirigami.Units.smallSpacing * 1.25
+                                                                spacing: panel.subRowGap
 
                                                                 PlasmaComponents.Label {
                                                                     Layout.alignment: Qt.AlignVCenter
+                                                                    Layout.preferredWidth: panel.chevronWidth
+                                                                    horizontalAlignment: Text.AlignHCenter
                                                                     textFormat: Text.PlainText
                                                                     text: subBulbDelegate.bExpanded ? "▾" : "▸"
                                                                     color: Kirigami.Theme.disabledTextColor
                                                                     font: Kirigami.Theme.smallFont
+                                                                }
+
+                                                                ColorDot {
+                                                                    Layout.alignment: Qt.AlignVCenter
+                                                                    dotSize: Kirigami.Units.smallSpacing * 2
+                                                                    dotColor: subBulbDelegate.bMetrics.dotColor
+                                                                    lit: subBulbDelegate.bMetrics.anyOn && subBulbDelegate.bMetrics.anyReachable
                                                                 }
 
                                                                 ColumnLayout {
@@ -2150,9 +2292,7 @@ PlasmaExtras.Representation {
                                                                             Layout.maximumWidth: subBulbInner.width
                                                                             textFormat: Text.PlainText
                                                                             text: subBulbDelegate.modelData.name || i18n("WiZ Light")
-                                                                            color: (subBulbDelegate.modelData.reachable && subBulbDelegate.bMetrics.anyOn)
-                                                                                ? Kirigami.Theme.textColor
-                                                                                : Kirigami.Theme.disabledTextColor
+                                                                            color: panel.rowTitleColor(subBulbDelegate.modelData.reachable, subBulbDelegate.bMetrics.anyOn)
                                                                             font.pixelSize: Kirigami.Theme.smallFont.pixelSize
                                                                             font.family: Kirigami.Theme.smallFont.family
                                                                             font.bold: true
@@ -2253,6 +2393,7 @@ PlasmaExtras.Representation {
                                                 AssignBulbChips {
                                                     visible: subBulbDelegate.bMoving
                                                     Layout.fillWidth: true
+                                                    Layout.leftMargin: panel.subRowPad + panel.chevronWidth + panel.subRowGap + Kirigami.Units.smallSpacing * 2 + panel.subRowGap
                                                     mac: subBulbDelegate.bMac
                                                     currentRoomId: roomDelegate.roomId
                                                     currentFixtureId: fixtureDelegate.fxId
@@ -2263,6 +2404,7 @@ PlasmaExtras.Representation {
 
                                                 PlasmaComponents.TextField {
                                                     Layout.fillWidth: true
+                                                    Layout.leftMargin: panel.subRowPad + panel.chevronWidth + panel.subRowGap + Kirigami.Units.smallSpacing * 2 + panel.subRowGap
                                                     visible: subBulbDelegate.bEditing
                                                     text: subBulbDelegate.modelData.name || ""
                                                     placeholderText: i18n("Bulb name")
@@ -2296,9 +2438,10 @@ PlasmaExtras.Representation {
                                                 LightControls {
                                                     visible: subBulbDelegate.bExpanded
                                                     Layout.fillWidth: true
+                                                    Layout.leftMargin: panel.subRowPad + panel.chevronWidth + panel.subRowGap
                                                     controller: panel
                                                     service: panel.service
-                                                    indentMargin: Kirigami.Units.smallSpacing * 2
+                                                    indentMargin: 0
                                                     targetKey: subBulbDelegate.bMac
                                                     targetIps: subBulbDelegate.bMetrics.reachableIps
                                                     targetMacs: subBulbDelegate.bMetrics.allMacs
@@ -2312,6 +2455,8 @@ PlasmaExtras.Representation {
                                                     targetSceneId: subBulbDelegate.bMetrics.sceneId
                                                     targetPresets: subBulbDelegate.modelData.presets
                                                 }
+                                            }
+                                        }
                                             }
                                         }
                                     }
@@ -2336,21 +2481,24 @@ PlasmaExtras.Representation {
                                     readonly property bool sMoving: panel.movingMac === sMac
                                     readonly property var sMetrics: Model.groupMetrics([modelData], panel.uiState)
 
-                                    Kirigami.Separator { Layout.fillWidth: true }
+                                    Kirigami.Separator { Layout.fillWidth: true; opacity: 0.4 }
 
                                     CursorSurface {
                                         id: soloSurface
                                         Layout.fillWidth: true
                                         implicitHeight: soloRow.implicitHeight + Kirigami.Units.smallSpacing
                                         hasCursor: panel.isNavFocused("solo:" + standaloneDelegate.sMac) && !panel.actionFocused
+                                        normalColor: standaloneDelegate.sExpanded
+                                            ? Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.04)
+                                            : "transparent"
                                         onHasCursorChanged: if (hasCursor) panel.scrollItemIntoView(soloSurface)
 
                                         RowLayout {
                                             id: soloRow
                                             anchors.fill: parent
-                                            anchors.leftMargin: Kirigami.Units.smallSpacing
-                                            anchors.rightMargin: Kirigami.Units.smallSpacing
-                                            spacing: Kirigami.Units.smallSpacing * 1.5
+                                            anchors.leftMargin: panel.subRowPad
+                                            anchors.rightMargin: panel.subRowPad
+                                            spacing: panel.subRowGap
 
                                             MouseArea {
                                                 Layout.fillWidth: true
@@ -2364,10 +2512,12 @@ PlasmaExtras.Representation {
                                                 RowLayout {
                                                     id: sInnerRow
                                                     anchors.fill: parent
-                                                    spacing: Kirigami.Units.smallSpacing * 1.25
+                                                    spacing: panel.subRowGap
 
                                                     PlasmaComponents.Label {
                                                         Layout.alignment: Qt.AlignVCenter
+                                                        Layout.preferredWidth: panel.chevronWidth
+                                                        horizontalAlignment: Text.AlignHCenter
                                                         textFormat: Text.PlainText
                                                         text: standaloneDelegate.sExpanded ? "▾" : "▸"
                                                         color: Kirigami.Theme.disabledTextColor
@@ -2376,6 +2526,7 @@ PlasmaExtras.Representation {
 
                                                     ColorDot {
                                                         Layout.alignment: Qt.AlignVCenter
+                                                        dotSize: panel.dotSize
                                                         dotColor: standaloneDelegate.sMetrics.dotColor
                                                         lit: standaloneDelegate.sMetrics.anyOn && standaloneDelegate.sMetrics.anyReachable
                                                     }
@@ -2392,9 +2543,7 @@ PlasmaExtras.Representation {
                                                                 Layout.maximumWidth: sInnerRow.width
                                                                 textFormat: Text.PlainText
                                                                 text: standaloneDelegate.modelData.name || i18n("WiZ Light")
-                                                                color: (standaloneDelegate.modelData.reachable && standaloneDelegate.sMetrics.anyOn)
-                                                                    ? Kirigami.Theme.textColor
-                                                                    : Kirigami.Theme.disabledTextColor
+                                                                color: panel.rowTitleColor(standaloneDelegate.modelData.reachable, standaloneDelegate.sMetrics.anyOn)
                                                                 font.bold: true
                                                                 elide: Text.ElideRight
                                                             }
@@ -2493,6 +2642,7 @@ PlasmaExtras.Representation {
                                     AssignBulbChips {
                                         visible: standaloneDelegate.sMoving
                                         Layout.fillWidth: true
+                                        Layout.leftMargin: panel.fixtureContentIndent
                                         mac: standaloneDelegate.sMac
                                         currentRoomId: roomDelegate.roomId
                                         currentFixtureId: ""
@@ -2503,6 +2653,7 @@ PlasmaExtras.Representation {
 
                                     PlasmaComponents.TextField {
                                         Layout.fillWidth: true
+                                        Layout.leftMargin: panel.fixtureContentIndent
                                         visible: standaloneDelegate.sEditing
                                         text: standaloneDelegate.modelData.name || ""
                                         placeholderText: i18n("Bulb name")
@@ -2533,31 +2684,63 @@ PlasmaExtras.Representation {
                                         }
                                     }
 
-                                    LightControls {
+                                    Item {
                                         visible: standaloneDelegate.sExpanded
                                         Layout.fillWidth: true
-                                        controller: panel
-                                        service: panel.service
-                                        indentMargin: Kirigami.Units.smallSpacing * 2
-                                        targetKey: standaloneDelegate.sMac
-                                        targetIps: standaloneDelegate.sMetrics.reachableIps
-                                        targetMacs: standaloneDelegate.sMetrics.allMacs
-                                        targetReachable: standaloneDelegate.sMetrics.anyReachable
-                                        targetOn: standaloneDelegate.sMetrics.anyOn
-                                        targetMode: standaloneDelegate.sMetrics.mode
-                                        targetDimming: standaloneDelegate.sMetrics.dimming
-                                        targetTemp: standaloneDelegate.sMetrics.temp
-                                        targetHue: standaloneDelegate.sMetrics.hue
-                                        targetSat: standaloneDelegate.sMetrics.sat
-                                        targetSceneId: standaloneDelegate.sMetrics.sceneId
-                                        targetPresets: standaloneDelegate.modelData.presets
+                                        implicitHeight: soloCard.implicitHeight
+
+                                        Rectangle {
+                                            x: panel.subRailX
+                                            y: 2
+                                            width: 2
+                                            height: Math.max(0, parent.height - 4)
+                                            radius: 1
+                                            color: panel.guideRailColor(standaloneDelegate.sMetrics.anyOn)
+                                        }
+
+                                        Rectangle {
+                                            id: soloCard
+                                            anchors.left: parent.left
+                                            anchors.leftMargin: panel.fixtureContentIndent
+                                            anchors.right: parent.right
+                                            implicitHeight: soloControls.implicitHeight + Kirigami.Units.smallSpacing * 4
+                                            radius: Kirigami.Units.smallSpacing * 1.5
+                                            color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.045)
+                                            border.color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.11)
+                                            border.width: 1
+
+                                            LightControls {
+                                                id: soloControls
+                                                anchors.left: parent.left
+                                                anchors.right: parent.right
+                                                anchors.top: parent.top
+                                                anchors.margins: Kirigami.Units.smallSpacing * 2
+                                                controller: panel
+                                                service: panel.service
+                                                indentMargin: 0
+                                                targetKey: standaloneDelegate.sMac
+                                                targetIps: standaloneDelegate.sMetrics.reachableIps
+                                                targetMacs: standaloneDelegate.sMetrics.allMacs
+                                                targetReachable: standaloneDelegate.sMetrics.anyReachable
+                                                targetOn: standaloneDelegate.sMetrics.anyOn
+                                                targetMode: standaloneDelegate.sMetrics.mode
+                                                targetDimming: standaloneDelegate.sMetrics.dimming
+                                                targetTemp: standaloneDelegate.sMetrics.temp
+                                                targetHue: standaloneDelegate.sMetrics.hue
+                                                targetSat: standaloneDelegate.sMetrics.sat
+                                                targetSceneId: standaloneDelegate.sMetrics.sceneId
+                                                targetPresets: standaloneDelegate.modelData.presets
+                                            }
+                                        }
                                     }
                                 }
+                            }
                             }
                         }
 
                         Kirigami.Separator {
                             Layout.fillWidth: true
+                            Layout.topMargin: Kirigami.Units.smallSpacing
                             visible: roomDelegate.index < panel.roomTree.length - 1
                         }
                     }
